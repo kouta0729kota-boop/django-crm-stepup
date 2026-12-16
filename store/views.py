@@ -1,10 +1,21 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.db.models import Count, Avg, Q
 from django.db.models.functions import Round
+from django.utils import timezone
 from .models import Product, Review
 from .forms import ReviewForm
+
+NEGATION_PHRASES = (
+    '不満はありません',
+    'ありません',
+    'ないです',
+    '重くない',
+    'なく快適',
+    '感じませんでした',
+)
 
 
 def product_list(request):
@@ -41,10 +52,30 @@ def product_detail(request, product_code):
 
 @login_required
 def marketing_report(request):
-    """スクレイピング対象画面 (ログイン必須・一括出力)"""
-    reviews = Review.objects.select_related('product').all().order_by(
-        'product__product_code', '-created_at'
+    """スクレイピング対象画面 (スタッフ限定・一括出力)"""
+    if not request.user.is_staff:
+        raise PermissionDenied("スタッフ権限が必要です。")
+
+    now = timezone.now()
+    reviews = list(
+        Review.objects.select_related('product')
+        .all()
+        .order_by('product__product_code', '-created_at')
     )
+
+    for review in reviews:
+        comment = review.comment or ''
+        has_negation = any(phrase in comment for phrase in NEGATION_PHRASES)
+        if review.rating is not None and review.rating <= 2 and not has_negation:
+            review.claim_flag = '要対応'
+        else:
+            review.claim_flag = '正常'
+
+        days = (now.date() - timezone.localtime(review.created_at).date()).days
+        if days < 0:
+            days = 0
+        review.elapsed_days_label = f'{days} 日前'
+
     return render(request, 'store/report.html', {
         'reviews': reviews,
     })
@@ -52,7 +83,10 @@ def marketing_report(request):
 
 @login_required
 def marketing_dashboard(request):
-    """Django ORM 集約関数によるBIマーケティング・ダッシュボード"""
+    """Django ORM 集約関数によるBIマーケティング・ダッシュボード（スタッフ限定）"""
+    if not request.user.is_staff:
+        raise PermissionDenied("スタッフ権限が必要です。")
+
     kpi = Review.objects.aggregate(
         total_reviews=Count('id'),
         avg_rating=Round(Avg('rating'), 2),
@@ -113,4 +147,3 @@ def marketing_dashboard(request):
         'chart_data': chart_data,
         'excluded_negations': Review.objects.filter(negation_q).count(),
     })
-
