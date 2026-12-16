@@ -32,7 +32,7 @@ def product_detail(request, product_code):
     product = get_object_or_404(Product, pk=product_code)
 
     if request.method == 'POST':
-        form = ReviewForm(request.POST)
+        form = ReviewForm(request.POST, product=product)
         if form.is_valid():
             review = form.save(commit=False)
             review.product = product
@@ -40,7 +40,7 @@ def product_detail(request, product_code):
             messages.success(request, 'レビューを投稿しました。ご協力ありがとうございます!')
             return redirect('store:product_detail', product_code=product.product_code)
     else:
-        form = ReviewForm()
+        form = ReviewForm(product=product)
 
     reviews = product.reviews.all().order_by('-created_at')
     return render(request, 'store/product_detail.html', {
