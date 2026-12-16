@@ -87,25 +87,53 @@ def marketing_dashboard(request):
     if not request.user.is_staff:
         raise PermissionDenied("スタッフ権限が必要です。")
 
-    kpi = Review.objects.aggregate(
+    tier = request.GET.get('tier', '')
+    is_premium = (tier == 'premium')
+
+    products_qs = Product.objects.all()
+    if is_premium:
+        products_qs = products_qs.filter(base_price__gte=15000)
+
+    reviews_qs = Review.objects.filter(product__in=products_qs)
+
+    kpi = reviews_qs.aggregate(
         total_reviews=Count('id'),
         avg_rating=Round(Avg('rating'), 2),
         low_rating_count=Count('id', filter=Q(rating__lte=2)),
         high_rating_count=Count('id', filter=Q(rating__gte=4)),
     )
-    total = kpi['total_reviews'] or 1
-    kpi['satisfaction_rate'] = round((kpi['high_rating_count'] / total) * 100, 1)
+    total = kpi['total_reviews'] or 0
+    kpi['satisfaction_rate'] = round((kpi['high_rating_count'] / total) * 100, 1) if total > 0 else 0.0
 
-    product_stats = Product.objects.annotate(
-        review_count=Count('reviews'),
-        avg_score=Round(Avg('reviews__rating'), 2),
-        low_count=Count('reviews', filter=Q(reviews__rating__lte=2)),
-    ).order_by('-low_count', 'avg_score')
+    annotated_products = list(
+        products_qs.annotate(
+            review_count=Count('reviews'),
+            avg_score=Avg('reviews__rating'),
+            low_count=Count('reviews', filter=Q(reviews__rating__lte=2)),
+        )
+    )
 
-    category_stats = Product.objects.values('category').annotate(
-        review_count=Count('reviews'),
-        avg_score=Round(Avg('reviews__rating'), 2),
-    ).order_by('-review_count')
+    for p in annotated_products:
+        rev_count = p.review_count or 0
+        avg_val = float(p.avg_score) if p.avg_score is not None else 0.0
+        if rev_count > 0:
+            raw_risk = ((p.low_count * 10) / rev_count) * (6.0 - avg_val)
+            p.risk_score = round(raw_risk, 1)
+        else:
+            p.risk_score = 0.0
+        p.avg_score_rounded = round(avg_val, 2) if p.avg_score is not None else 0.0
+
+    # 炎上リスク指数の降順で並び替え
+    product_stats = sorted(annotated_products, key=lambda x: x.risk_score, reverse=True)
+
+    category_stats = (
+        products_qs.values('category')
+        .annotate(
+            review_count=Count('reviews'),
+            avg_score=Round(Avg('reviews__rating'), 2),
+        )
+        .order_by('-review_count')
+    )
 
     negation_q = (
         Q(comment__icontains='不満はありません')
@@ -113,7 +141,7 @@ def marketing_dashboard(request):
         | Q(comment__icontains='ないです')
         | Q(comment__icontains='感じませんでした')
     )
-    valid_reviews = Review.objects.exclude(negation_q)
+    valid_reviews = reviews_qs.exclude(negation_q)
 
     topics = [
         ('バッテリー', Q(comment__icontains='バッテリー') | Q(comment__icontains='充電')),
@@ -133,7 +161,7 @@ def marketing_dashboard(request):
     chart_data = {
         'product_labels': [p.product_code for p in product_stats],
         'product_names': [p.name for p in product_stats],
-        'product_avg_scores': [float(p.avg_score or 0) for p in product_stats],
+        'product_avg_scores': [float(p.avg_score_rounded) for p in product_stats],
         'product_low_counts': [p.low_count for p in product_stats],
         'category_labels': [c['category'] for c in category_stats],
         'category_counts': [c['review_count'] for c in category_stats],
@@ -145,5 +173,6 @@ def marketing_dashboard(request):
         'kpi': kpi,
         'product_stats': product_stats,
         'chart_data': chart_data,
-        'excluded_negations': Review.objects.filter(negation_q).count(),
+        'excluded_negations': reviews_qs.filter(negation_q).count(),
+        'is_premium': is_premium,
     })

@@ -49,6 +49,27 @@
     </div>
 </div>
 
+<!-- 表示対象フィルタ切替（画面上部） -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div class="d-flex gap-2">
+        <a href="{% url 'store:marketing_dashboard' %}"
+           class="btn btn-sm {% if not is_premium %}btn-primary{% else %}btn-outline-primary{% endif %}">
+            全商品表示
+        </a>
+        <a href="{% url 'store:marketing_dashboard' %}?tier=premium"
+           class="btn btn-sm {% if is_premium %}btn-primary{% else %}btn-outline-primary{% endif %}">
+            高単価商品（15,000円以上）のみ
+        </a>
+    </div>
+    <div class="small text-muted">
+        {% if is_premium %}
+            表示対象: <strong>高単価商品（15,000円以上）</strong>
+        {% else %}
+            表示対象: <strong>全商品（8商品）</strong>
+        {% endif %}
+    </div>
+</div>
+
 <!-- 4つのKPIサマリーカード -->
 <div class="row g-3 mb-4">
     <div class="col-md-3">
@@ -72,7 +93,9 @@
                 </div>
                 <div class="kpi-icon bg-warning bg-opacity-10 text-warning">⭐</div>
             </div>
-            <div class="small text-muted mt-2">全8商品・4カテゴリの加重平均</div>
+            <div class="small text-muted mt-2">
+                {% if is_premium %}高単価商品（15,000円以上）の集計{% else %}全8商品・4カテゴリの加重平均{% endif %}
+            </div>
         </div>
     </div>
     <div class="col-md-3">
@@ -113,7 +136,7 @@
     <div class="col-lg-5">
         <div class="kpi-card p-4 h-100">
             <h5 class="h6 fw-bold mb-1">商品カテゴリ別 レビュー構成比</h5>
-            <p class="text-muted small mb-3">4カテゴリ間のフィードバック分布</p>
+            <p class="text-muted small mb-3">カテゴリ間のフィードバック分布</p>
             <canvas id="categoryDoughnutChart" height="180"></canvas>
         </div>
     </div>
@@ -121,7 +144,7 @@
 
 <!-- 商品別 改善優先度スコアカード -->
 <div class="kpi-card p-4 mb-4">
-    <h5 class="h6 fw-bold mb-3">商品別 パフォーマンス ＆ 要改善ランキング（ORM annotate 集計）</h5>
+    <h5 class="h6 fw-bold mb-3">商品別 パフォーマンス ＆ 要改善ランキング（炎上リスク指数降順）</h5>
     <div class="table-responsive">
         <table class="table align-middle mb-0">
             <thead class="table-light">
@@ -133,6 +156,7 @@
                     <th class="text-center">総レビュー数</th>
                     <th class="text-center">平均評価</th>
                     <th class="text-center">低評価（★2以下）</th>
+                    <th class="text-center">炎上リスク指数</th>
                     <th>ステータス判定</th>
                 </tr>
             </thead>
@@ -144,12 +168,13 @@
                     <td><span class="badge bg-secondary bg-opacity-10 text-dark">{{ item.category }}</span></td>
                     <td class="text-end">￥{{ item.base_price }}</td>
                     <td class="text-center">{{ item.review_count }} 件</td>
-                    <td class="text-center fw-bold">★ {{ item.avg_score }}</td>
+                    <td class="text-center fw-bold">★ {{ item.avg_score_rounded|floatformat:2 }}</td>
                     <td class="text-center">
                         <span class="badge {% if item.low_count >= 10 %}bg-danger{% elif item.low_count >= 6 %}bg-warning text-dark{% else %}bg-success{% endif %}">
                             {{ item.low_count }} 件
                         </span>
                     </td>
+                    <td class="text-center fw-bold">{{ item.risk_score|floatformat:1 }}</td>
                     <td>
                         {% if item.low_count >= 10 %}
                             <span class="text-danger small fw-bold">最優先改善</span>
