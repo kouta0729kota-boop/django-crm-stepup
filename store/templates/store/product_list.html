@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block title %}商品一覧 | ECストア{% endblock %}
+
+{% block content %}
+  <h1 class="mb-4">商品一覧</h1>
+  <div class="row g-4">
+    {% for item in products %}
+      <div class="col-md-4">
+        <div class="card h-100 shadow-sm product-card">
+          <div class="card-body d-flex flex-column">
+            <span class="text-muted small item-code">{{ item.product_code }}</span>
+            <h2 class="h5 card-title mt-1 item-name">{{ item.name }}</h2>
+            <p class="text-muted small mb-2">カテゴリ: {{ item.category }}</p>
+            <p class="item-price mb-3">¥{{ item.base_price }}(税込)</p>
+            <a href="{% url 'store:product_detail' item.product_code %}" class="btn btn-primary mt-auto">詳細を見る</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

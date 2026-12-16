@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ product.name }} | 商品詳細{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 p-4 mb-4">
+  <div class="mb-2">
+    <span class="badge bg-dark item-code">{{ product.product_code }}</span>
+    <span class="badge bg-info text-dark">{{ product.category }}</span>
+  </div>
+  <h2 class="fw-bold mb-3 item-name">{{ product.name }}</h2>
+  <p class="price-tag mb-4 item-price">{{ product.base_price }}円 (税込)</p>
+  <p class="lead fs-6 text-secondary mb-4">{{ product.description }}</p>
+
+  <hr>
+
+  <!-- レビュー投稿フォーム -->
+  <div class="bg-light p-4 rounded mb-4 border">
+    <h4 class="h6 fw-bold mb-3">この商品のレビューを投稿する</h4>
+    <form method="post" novalidate>
+      {% csrf_token %}
+
+      <div class="mb-3">
+        <label for="{{ form.rating.id_for_label }}" class="form-label small fw-bold">評価スコア</label>
+        {{ form.rating }}
+        {% if form.rating.errors %}
+          <div class="text-danger small mt-1">{{ form.rating.errors.0 }}</div>
+        {% endif %}
+      </div>
+
+      <div class="mb-3">
+        <label for="{{ form.comment.id_for_label }}" class="form-label small fw-bold">口コミ文章</label>
+        {{ form.comment }}
+        {% if form.comment.errors %}
+          <div class="text-danger small mt-1">{{ form.comment.errors.0 }}</div>
+        {% endif %}
+      </div>
+
+      <button type="submit" class="btn btn-success btn-sm fw-bold">レビューを送信する</button>
+    </form>
+  </div>
+
+  <!-- 投稿済みレビュー一覧 -->
+  <h4 class="h6 fw-bold mb-3">カスタマーレビュー (全 {{ reviews|length }} 件)</h4>
+  {% for review in reviews %}
+    <div class="border rounded p-3 mb-2 bg-white">
+      <div class="d-flex justify-content-between small text-muted mb-1">
+        <span>評価スコア: <strong>★ {{ review.rating }} / 5</strong></span>
+        <span>{{ review.created_at|date:"Y/m/d H:i" }}</span>
+      </div>
+      <p class="mb-0">{{ review.comment }}</p>
+    </div>
+  {% empty %}
+    <div class="alert alert-light border">まだレビューは投稿されていません。</div>
+  {% endfor %}
+
+  <div class="mt-4">
+    <a href="{% url 'store:product_list' %}" class="btn btn-secondary btn-sm">&larr; 商品一覧へ戻る</a>
+  </div>
+</div>
+{% endblock %}

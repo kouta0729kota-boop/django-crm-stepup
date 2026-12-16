@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}社内EC・マーケティング分析データ レポート{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="h4 fw-bold mb-1">社内EC・マーケティング分析データ</h2>
+        <p class="text-muted small mb-0">
+            ログイン中: <strong>{{ request.user.username }}</strong> | 抽出対象レコード総数: <strong>{{ reviews|length }}</strong> 件
+        </p>
+    </div>
+    <span class="badge bg-success">Scraping Ready</span>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered align-middle mb-0" id="report-table">
+            <thead class="table-dark">
+                <tr>
+                    <th style="width: 14%;">商品コード</th>
+                    <th style="width: 24%;">商品名</th>
+                    <th style="width: 16%;">表示価格</th>
+                    <th style="width: 8%;">評価</th>
+                    <th style="width: 38%;">口コミ文章</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for review in reviews %}
+                <tr class="review-row">
+                    <!-- スクレイピング側で .strip() させるため意図的に前後スペースを配置 -->
+                    <td class="item-code font-monospace"> {{ review.product.product_code }} </td>
+                    <td class="item-name fw-bold">{{ review.product.name }}</td>
+                    <!-- 正規表現による数値抽出テスト用の装飾価格 -->
+                    <td class="item-price">￥{{ review.product.base_price|intcomma }} (税込)</td>
+                    <td class="item-rating text-center">{{ review.rating }}</td>
+                    <td class="item-comment">{{ review.comment }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">
+                        データがありません。<code>python manage.py seed_data</code> を実行してください。
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

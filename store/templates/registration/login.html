@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block title %}ログイン | 社内EC・マーケティング基盤{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center mt-5">
+    <div class="col-md-5">
+      <div class="card shadow-sm border-0 p-4">
+        <h2 class="h4 fw-bold text-center mb-4">システムログイン</h2>
+        {% if form.errors %}
+          <div class="alert alert-danger small">
+            ユーザー名またはパスワードが正しくありません。
+          </div>
+        {% endif %}
+        <form method="post" action="{% url 'login' %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label for="id_username" class="form-label">ユーザー名</label>
+            <input type="text" name="username" id="id_username" class="form-control" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label for="id_password" class="form-label">パスワード</label>
+            <input type="password" name="password" id="id_password" class="form-control" required>
+          </div>
+          <input type="hidden" name="next" value="{{ next }}">
+          <div class="d-grid mt-4">
+            <button type="submit" class="btn btn-success fw-bold">ログイン</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

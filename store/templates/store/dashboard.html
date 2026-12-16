@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+
+{% block title %}マーケティングBIダッシュボード | 社内EC基盤{% endblock %}
+
+{% block content %}
+<style>
+    .bi-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #312e81 100%);
+        color: #f8fafc;
+        border-radius: 16px;
+        padding: 2rem;
+    }
+    .kpi-card {
+        background: #ffffff;
+        border-radius: 14px;
+        border: 1px solid #e2e8f0;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .kpi-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    .kpi-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+    }
+</style>
+
+<!-- ヒーローヘッダー -->
+<div class="bi-hero shadow-sm mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="badge bg-indigo text-uppercase mb-2" style="background-color: #6366f1;">Executive Analytics</span>
+            <h1 class="h3 fw-bold mb-1">ECカスタマーボイス・インサイト基盤</h1>
+            <p class="text-light opacity-75 small mb-0">
+                Django ORM リアルタイム集約 ＆ 打ち消し表現フィルタリング済み分析レポート
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'store:marketing_report' %}" class="btn btn-outline-light btn-sm">
+                生データ一覧 (/report/) を確認
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- 4つのKPIサマリーカード -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="kpi-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-bold">総レビュー分析件数</div>
+                    <div class="h2 fw-bold mt-1 mb-0 text-dark">{{ kpi.total_reviews }} <span class="fs-6 fw-normal text-muted">件</span></div>
+                </div>
+                <div class="kpi-icon bg-primary bg-opacity-10 text-primary">📊</div>
+            </div>
+            <div class="small text-muted mt-2">うち打ち消し表現除外: <strong>{{ excluded_negations }} 件</strong></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-bold">全体平均スコア</div>
+                    <div class="h2 fw-bold mt-1 mb-0 text-dark">★ {{ kpi.avg_rating }} <span class="fs-6 fw-normal text-muted">/ 5.0</span></div>
+                </div>
+                <div class="kpi-icon bg-warning bg-opacity-10 text-warning">⭐</div>
+            </div>
+            <div class="small text-muted mt-2">全8商品・4カテゴリの加重平均</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-bold">高評価満足率（★4以上）</div>
+                    <div class="h2 fw-bold mt-1 mb-0 text-success">{{ kpi.satisfaction_rate }}<span class="fs-5">%</span></div>
+                </div>
+                <div class="kpi-icon bg-success bg-opacity-10 text-success">📈</div>
+            </div>
+            <div class="small text-muted mt-2">高評価レビュー: <strong>{{ kpi.high_rating_count }} 件</strong></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-bold">要改善アラート（★2以下）</div>
+                    <div class="h2 fw-bold mt-1 mb-0 text-danger">{{ kpi.low_rating_count }} <span class="fs-6 fw-normal text-muted">件</span></div>
+                </div>
+                <div class="kpi-icon bg-danger bg-opacity-10 text-danger">🚨</div>
+            </div>
+            <div class="small text-muted mt-2">優先対応が必要なネガティブ投稿</div>
+        </div>
+    </div>
+</div>
+
+<!-- グラフエリア（2チャート構成） -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="kpi-card p-4 h-100">
+            <h5 class="h6 fw-bold mb-1">不満トピック別 検出件数ランキング（打ち消し文除外済み）</h5>
+            <p class="text-muted small mb-3">「〜の不満はありません」等の肯定文脈をORMで除外した実質的な課題件数</p>
+            <canvas id="topicBarChart" height="140"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="kpi-card p-4 h-100">
+            <h5 class="h6 fw-bold mb-1">商品カテゴリ別 レビュー構成比</h5>
+            <p class="text-muted small mb-3">4カテゴリ間のフィードバック分布</p>
+            <canvas id="categoryDoughnutChart" height="180"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- 商品別 改善優先度スコアカード -->
+<div class="kpi-card p-4 mb-4">
+    <h5 class="h6 fw-bold mb-3">商品別 パフォーマンス ＆ 要改善ランキング（ORM annotate 集計）</h5>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>商品コード</th>
+                    <th>商品名</th>
+                    <th>カテゴリ</th>
+                    <th class="text-end">定価</th>
+                    <th class="text-center">総レビュー数</th>
+                    <th class="text-center">平均評価</th>
+                    <th class="text-center">低評価（★2以下）</th>
+                    <th>ステータス判定</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in product_stats %}
+                <tr>
+                    <td class="font-monospace fw-bold text-primary">{{ item.product_code }}</td>
+                    <td class="fw-bold">{{ item.name }}</td>
+                    <td><span class="badge bg-secondary bg-opacity-10 text-dark">{{ item.category }}</span></td>
+                    <td class="text-end">￥{{ item.base_price }}</td>
+                    <td class="text-center">{{ item.review_count }} 件</td>
+                    <td class="text-center fw-bold">★ {{ item.avg_score }}</td>
+                    <td class="text-center">
+                        <span class="badge {% if item.low_count >= 10 %}bg-danger{% elif item.low_count >= 6 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ item.low_count }} 件
+                        </span>
+                    </td>
+                    <td>
+                        {% if item.low_count >= 10 %}
+                            <span class="text-danger small fw-bold">最優先改善</span>
+                        {% elif item.low_count >= 6 %}
+                            <span class="text-warning small fw-bold">経過観察</span>
+                        {% else %}
+                            <span class="text-success small fw-bold">良好</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{ chart_data|json_script:"chart-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const chartData = JSON.parse(document.getElementById('chart-data').textContent);
+
+    // 1. 不満トピック別 横棒グラフ
+    new Chart(document.getElementById('topicBarChart'), {
+        type: 'bar',
+        data: {
+            labels: chartData.topic_labels,
+            datasets: [{
+                label: '実質不満件数',
+                data: chartData.topic_counts,
+                backgroundColor: ['#ef4444', '#f97316', '#eab308', '#6366f1', '#14b8a6', '#8b5cf6'],
+                borderRadius: 6
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+
+    // 2. カテゴリ別 ドーナツグラフ
+    new Chart(document.getElementById('categoryDoughnutChart'), {
+        type: 'doughnut',
+        data: {
+            labels: chartData.category_labels,
+            datasets: [{
+                data: chartData.category_counts,
+                backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'],
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+</script>
+{% endblock %}
